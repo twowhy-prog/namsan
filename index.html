@@ -487,16 +487,31 @@ async function rawFetchJson(url, timeoutMs) {
   return r.json();
 }
 
+// 공개 CORS 우회 프록시는 개별적으로 자주 다운되거나 느려지므로, 하나에만 의존하지 않고
+// 여러 개를 순서대로 시도한다 (첫 프록시가 막혀 있어도 다음 프록시로 복구).
+const CORS_PROXIES = [
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+];
+
 async function fetchArrivals(stationName) {
   const url = ARRIVAL_URL(stationName);
-  let j;
+  let j = null;
   try {
     // http 직접 호출은 HTTPS 페이지의 mixed-content 차단으로 즉시 실패하므로 타임아웃을 짧게 둔다.
     j = await rawFetchJson(url, 3000);
   } catch (directErr) {
-    // CORS 우회 프록시 경로 — 모바일 데이터망은 왕복 지연이 길 수 있어 넉넉한 타임아웃을 두되, 재시도는 체감 속도를 위해 1회만 수행한다.
-    const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-    j = await rawFetchJson(proxied, 9000);
+    let lastErr = directErr;
+    for (const makeProxyUrl of CORS_PROXIES) {
+      try {
+        j = await rawFetchJson(makeProxyUrl(url), 7000);
+        break;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (j == null) throw lastErr;
   }
   const list = j?.realtimeArrivalList || [];
   return list.map(it => ({
