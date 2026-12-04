@@ -32,6 +32,15 @@
   .route-tab.active { border-color:var(--accent); color:var(--accent); background:rgba(74,158,255,.08); }
   .route-tab:hover:not(.active) { color:var(--text-dim); }
 
+  .detour-btn {
+    display:block; width:100%; background:var(--surface); border:1px solid rgba(245,200,66,.3);
+    color:var(--yellow); border-radius:10px; padding:10px 12px; margin-bottom:16px;
+    font-size:12px; font-weight:700; font-family:'Noto Sans KR',sans-serif;
+    cursor:pointer; transition:all .2s; text-align:center;
+  }
+  .detour-btn:hover { background:rgba(245,200,66,.08); }
+  .detour-btn.active { background:rgba(245,200,66,.12); border-color:var(--yellow); }
+
   /* 헤더 */
   .header { margin-bottom:24px; }
   .header-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
@@ -150,6 +159,8 @@
     <button class="route-tab" id="tab1" onclick="switchRoute(1)">🏢→🏠 퇴근</button>
   </div>
 
+  <button class="detour-btn" id="detourBtn" onclick="toggleDetour()">🚧 앗 파업이다! 9·5호선 우회로 보기</button>
+
   <div class="header">
     <div class="header-top">
       <div class="route-label">실시간 지하철 안내</div>
@@ -164,6 +175,7 @@
     </div>
   </div>
 
+  <div class="notice warn" id="detourBanner">⚠ 파업 우회 모드 — 9호선·5호선 경유 (1호선 미이용)</div>
   <div class="notice err"  id="errorBanner">실시간 정보를 불러올 수 없습니다.</div>
   <div class="notice info" id="infoBanner"></div>
   <div id="sourceWrap"><span class="source-tag">🚇 서울시 지하철 실시간 도착정보</span></div>
@@ -190,19 +202,19 @@ const ARRIVAL_URL = (station) =>
 const HOME   = { name: '신동아리버파크', address: '서울 동작구 만양로 19', kakao: '만양로 19' };
 const OFFICE = { name: 'CPBC 사무실',   address: '서울 중구 삼일대로 330', kakao: '삼일대로 330' };
 
-// 고정 구간(도보/승차) 추정 시간 — 분 단위. 1호선 대기시간만 실시간 반영, 나머지는 보수적 평균치.
-const SEG = {
-  walkHomeStation: 13,   // 집 → 노량진역(1호선) 도보
-  rideLine1: 10,         // 노량진 ↔ 시청, 1호선 승차
-  transferWalk: 4,       // 시청역 1호선 ↔ 2호선 환승 도보
-  rideLine2: 2,          // 시청 ↔ 을지로입구, 2호선 승차
-  walkOfficeStation: 3,  // 을지로입구역 → 사무실 도보
-};
+// 고정 구간(도보/승차) 추정 시간 — 분 단위. 방향 필터가 걸린 역의 대기시간만 실시간 반영, 나머지는 보수적 평균치.
+const SEG_NORMAL = { walk1: 13, ride1: 10, transferWalk: 4, ride2: 2, walk2: 3 };
+// 우회로(9·5호선)는 환승·도보 구간이 더 길어 평소보다 소요시간이 늘어남 — 모두 추정치
+const SEG_DETOUR = { walk1: 13, ride1: 6, transferWalk: 5, ride2: 10, walk2: 15 };
 
 // 1호선 경부선 상행(도심/서울역·시청 방면) 종착역 — 출근용 방향 필터
 const UP_TERMINI   = ['소요산','동두천','양주','의정부','광운대','청량리'];
 // 1호선 경부선 하행(수원·인천·천안 방면) 종착역 — 퇴근용 방향 필터
 const DOWN_TERMINI = ['천안','신창','서동탄','수원','인천','병점','광명','구로'];
+// 9호선 개화 방향(서쪽, 여의도 경유) 종착역 — 우회 출근용 방향 필터
+const UP_TERMINI_9   = ['개화','김포공항'];
+// 5호선 방화 방향(서쪽, 여의도 경유) 종착역 — 우회 퇴근용 방향 필터
+const DOWN_TERMINI_5 = ['방화'];
 
 const ROUTES = [
   {
@@ -212,6 +224,7 @@ const ROUTES = [
     station2: { name: '시청',   line: '2호선', sub: '환승 · 을지로입구 방면', filter: null, subwayId: '1002' },
     destLabel: 'CPBC 사무실까지',
     kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
+    seg: SEG_NORMAL,
   },
   {
     key: 'to_home',
@@ -220,11 +233,38 @@ const ROUTES = [
     station2: { name: '노량진', line: '1호선', sub: '승차 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
     destLabel: '집까지',
     kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
+    seg: SEG_NORMAL,
+  },
+];
+
+const DETOUR_ROUTES = [
+  {
+    key: 'to_office_detour',
+    title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
+    station1: { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
+    station2: { name: '여의도', line: '5호선', sub: '환승 · 광화문 방면', filter: null, subwayId: '1005' },
+    destLabel: '광화문역 하차 후 도보로 CPBC 사무실까지',
+    kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
+    seg: SEG_DETOUR,
+  },
+  {
+    key: 'to_home_detour',
+    title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
+    station1: { name: '광화문', line: '5호선', sub: '승차 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
+    station2: { name: '여의도', line: '9호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1009' },
+    destLabel: '노량진역 하차 후 도보로 집까지',
+    kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
+    seg: SEG_DETOUR,
   },
 ];
 
 let currentRouteIdx = 0;
+let detourMode = false;
 let timer = null;
+
+function currentRoutes() {
+  return detourMode ? DETOUR_ROUTES : ROUTES;
+}
 
 function switchRoute(idx) {
   if (idx === currentRouteIdx) return;
@@ -234,10 +274,32 @@ function switchRoute(idx) {
   fetchAll();
 }
 
+function toggleDetour() {
+  detourMode = !detourMode;
+  const btn = document.getElementById('detourBtn');
+  btn.classList.toggle('active', detourMode);
+  btn.textContent = detourMode ? '✅ 평소 경로로 돌아가기' : '🚧 앗 파업이다! 9·5호선 우회로 보기';
+  document.getElementById('detourBanner').classList.toggle('active', detourMode);
+  if (timer) clearInterval(timer);
+  fetchAll();
+}
+
+async function rawFetchJson(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`http ${r.status}`);
+  return r.json();
+}
+
 async function fetchArrivals(stationName) {
-  const r = await fetch(ARRIVAL_URL(stationName), { signal: AbortSignal.timeout(6000) });
-  if (!r.ok) throw new Error(`seoul ${r.status}`);
-  const j = await r.json();
+  const url = ARRIVAL_URL(stationName);
+  let j;
+  try {
+    j = await rawFetchJson(url);
+  } catch (directErr) {
+    // 서울시 API가 브라우저 직접 호출(CORS)을 막는 경우를 대비한 우회 경로
+    const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+    j = await rawFetchJson(proxied);
+  }
   const list = j?.realtimeArrivalList || [];
   return list.map(it => ({
     subwayId: it.subwayId,
@@ -313,7 +375,8 @@ function render(cfg, s1Data, s2Data) {
   const realtime = stations.find(s => s.cfg.filter);
   const realtimeStationName = realtime?.cfg.name;
   const wait = realtime?.card.primaryEtaMin ?? 5; // 정보 없을 때는 평균 배차 간격으로 가정
-  const fixedTotal = SEG.walkHomeStation + SEG.rideLine1 + SEG.transferWalk + SEG.rideLine2 + SEG.walkOfficeStation;
+  const seg = cfg.seg;
+  const fixedTotal = seg.walk1 + seg.ride1 + seg.transferWalk + seg.ride2 + seg.walk2;
   const total = fixedTotal + wait;
 
   document.getElementById('summaryText').innerHTML =
@@ -322,14 +385,14 @@ function render(cfg, s1Data, s2Data) {
       : `${realtimeStationName}역 실시간 정보 없음 — 평균 배차로 추정. `) +
     `지금 출발하면 <strong>${cfg.destLabel}</strong> 약 <strong>${total}분</strong> 예상.`;
   document.getElementById('summaryBreak').textContent =
-    `도보 ${SEG.walkHomeStation}분 + 대기 ${wait}분 + 승차 ${SEG.rideLine1}분 + 환승 ${SEG.transferWalk}분 + 승차 ${SEG.rideLine2}분 + 도보 ${SEG.walkOfficeStation}분 (고정 구간은 추정치)`;
+    `도보 ${seg.walk1}분 + 대기 ${wait}분 + 승차 ${seg.ride1}분 + 환승 ${seg.transferWalk}분 + 승차 ${seg.ride2}분 + 도보 ${seg.walk2}분 (고정 구간은 추정치)`;
 
   document.getElementById('mapBtn').href =
     `https://map.kakao.com/?sName=${encodeURIComponent(cfg.kakaoFrom)}&eName=${encodeURIComponent(cfg.kakaoTo)}`;
 }
 
 async function fetchAll() {
-  const cfg = ROUTES[currentRouteIdx];
+  const cfg = currentRoutes()[currentRouteIdx];
   const btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
   ['errorBanner', 'infoBanner'].forEach(id => document.getElementById(id).classList.remove('active'));
