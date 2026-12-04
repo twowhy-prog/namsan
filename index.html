@@ -613,7 +613,15 @@ async function fetchAll() {
   document.getElementById('currentTime').textContent =
     new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
-  const results = await Promise.allSettled(cfg.stations.map(st => fetchArrivals(st.name)));
+  // 동시 병렬 호출 시 이 공공API의 동시접속 제한으로 일부 역이 간헐적으로 실패하는 것을 막기 위해 순차 호출한다.
+  const results = [];
+  for (const st of cfg.stations) {
+    try {
+      results.push({ status: 'fulfilled', value: await fetchArrivals(st.name) });
+    } catch (e) {
+      results.push({ status: 'rejected', reason: e });
+    }
+  }
   const dataList = results.map(r => r.status === 'fulfilled' ? r.value : []);
   const rejectedN = results.filter(r => r.status === 'rejected').length;
 
