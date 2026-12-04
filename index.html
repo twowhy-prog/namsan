@@ -41,6 +41,24 @@
   .detour-btn:hover { background:rgba(245,200,66,.08); }
   .detour-btn.active { background:rgba(245,200,66,.12); border-color:var(--yellow); }
 
+  /* 한눈에 보는 행동 지침 */
+  .hero { border-radius:18px; padding:20px; margin-bottom:14px; text-align:center; border:1px solid var(--border); background:var(--surface); transition:background .3s, border-color .3s; }
+  .hero.calm   { background:linear-gradient(135deg,#0d1a12 0%,#151820 100%); border-color:var(--green); }
+  .hero.soon   { background:linear-gradient(135deg,#1a1608 0%,#151820 100%); border-color:var(--yellow); }
+  .hero.urgent { background:linear-gradient(135deg,#1a0d10 0%,#151820 100%); border-color:var(--red); }
+  .hero-status { font-size:14px; font-weight:900; letter-spacing:.01em; margin-bottom:12px; }
+  .hero.calm .hero-status   { color:var(--green); }
+  .hero.soon .hero-status   { color:var(--yellow); }
+  .hero.urgent .hero-status { color:var(--red); }
+  .hero-main { display:flex; align-items:baseline; justify-content:center; gap:6px; margin-bottom:6px; }
+  .hero-eta { font-size:52px; font-weight:900; font-family:'DM Mono',monospace; line-height:1; }
+  .hero.calm .hero-eta   { color:var(--green); }
+  .hero.soon .hero-eta   { color:var(--yellow); }
+  .hero.urgent .hero-eta { color:var(--red); }
+  .hero-eta-unit { font-size:16px; font-weight:700; color:var(--text-muted); }
+  .hero-sub { font-size:13px; color:var(--text-dim); }
+  .hero-arrive { font-size:12px; color:var(--text-muted); margin-top:12px; font-family:'DM Mono',monospace; padding-top:12px; border-top:1px solid var(--border); }
+
   .variant-wrap { display:none; gap:8px; margin-bottom:10px; }
   .variant-wrap.active { display:flex; }
   .variant-btn {
@@ -204,6 +222,15 @@
         <span class="refresh-icon">↻</span> 새로고침
       </button>
     </div>
+  </div>
+
+  <div class="hero" id="hero">
+    <div class="hero-status" id="heroStatus">실시간 정보 확인 중...</div>
+    <div class="hero-main">
+      <div class="hero-eta" id="heroEta">--</div>
+    </div>
+    <div class="hero-sub" id="heroSub">&nbsp;</div>
+    <div class="hero-arrive" id="heroArrive">&nbsp;</div>
   </div>
 
   <div class="notice warn" id="detourBanner">⚠ 파업 우회 모드 — 9호선·5호선 경유 (1호선 미이용)</div>
@@ -663,6 +690,36 @@ function render(cfg, dataList) {
       trainAlarmFired[cfg.key] = false;
     }
   }
+
+  // 한눈에 보는 행동 지침 — 역까지 걷는 시간(첫 구간, 항상 도보) 대비 다음 열차까지 남은 시간으로 긴급도 판단
+  const firstWalkMin = cfg.segments[0]?.min ?? 0;
+  const hasRealtime = realtime?.card.primaryEtaMin != null;
+  const diff = wait - firstWalkMin;
+  const hero = document.getElementById('hero');
+  hero.classList.remove('calm', 'soon', 'urgent');
+  if (!hasRealtime) {
+    hero.classList.add('soon');
+    document.getElementById('heroStatus').textContent = '🚶 지금 출발하세요';
+    document.getElementById('heroEta').innerHTML = `${total}<span class="hero-eta-unit">분 소요(추정)</span>`;
+    document.getElementById('heroSub').textContent = `${realtimeStationName}역 실시간 정보 없음 — 평균 배차로 추정`;
+  } else if (diff <= 0) {
+    hero.classList.add('urgent');
+    document.getElementById('heroStatus').textContent = '🏃 서두르세요! 이번 열차는 놓칠 수 있어요';
+    document.getElementById('heroEta').innerHTML = `${wait}<span class="hero-eta-unit">분 후 열차</span>`;
+    document.getElementById('heroSub').textContent = `${realtimeStationName}역까지 도보 ${firstWalkMin}분인데 열차는 ${wait}분 후 도착`;
+  } else if (diff <= 3) {
+    hero.classList.add('soon');
+    document.getElementById('heroStatus').textContent = '🚶 지금 바로 출발하세요';
+    document.getElementById('heroEta').innerHTML = `${wait}<span class="hero-eta-unit">분 후 열차</span>`;
+    document.getElementById('heroSub').textContent = `${realtimeStationName}역 다음 열차 · ${clockAfter(wait)} 승차`;
+  } else {
+    hero.classList.add('calm');
+    document.getElementById('heroStatus').textContent = '😌 여유있게 출발해도 됩니다';
+    document.getElementById('heroEta').innerHTML = `${wait}<span class="hero-eta-unit">분 후 열차</span>`;
+    document.getElementById('heroSub').textContent = `${realtimeStationName}역 다음 열차 · ${clockAfter(wait)} 승차`;
+  }
+  document.getElementById('heroArrive').textContent =
+    `지금 출발 시 총 ${total}분 · ${clockAfter(total)} 도착 예상`;
 
   document.getElementById('summaryText').innerHTML =
     (realtime?.card.primaryEtaMin != null
