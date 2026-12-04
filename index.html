@@ -492,15 +492,11 @@ async function fetchArrivals(stationName) {
   let j;
   try {
     // http 직접 호출은 HTTPS 페이지의 mixed-content 차단으로 즉시 실패하므로 타임아웃을 짧게 둔다.
-    j = await rawFetchJson(url, 4000);
+    j = await rawFetchJson(url, 3000);
   } catch (directErr) {
-    // CORS 우회 프록시 경로 — 모바일 데이터망은 왕복 지연이 길 수 있어 넉넉한 타임아웃으로 1회 재시도한다.
+    // CORS 우회 프록시 경로 — 모바일 데이터망은 왕복 지연이 길 수 있어 넉넉한 타임아웃을 두되, 재시도는 체감 속도를 위해 1회만 수행한다.
     const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-    try {
-      j = await rawFetchJson(proxied, 15000);
-    } catch (proxyErr) {
-      j = await rawFetchJson(proxied, 15000);
-    }
+    j = await rawFetchJson(proxied, 9000);
   }
   const list = j?.realtimeArrivalList || [];
   return list.map(it => ({
@@ -610,24 +606,25 @@ function render(cfg, dataList) {
     `https://map.kakao.com/?sName=${encodeURIComponent(cfg.kakaoFrom)}&eName=${encodeURIComponent(cfg.kakaoTo)}`;
 }
 
+let isFirstLoad = true;
+
+function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
 async function fetchAll() {
   const cfg = currentRoutes()[currentRouteIdx];
   const btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
   ['errorBanner', 'infoBanner'].forEach(id => document.getElementById(id).classList.remove('active'));
-  document.getElementById('loadingOverlay').classList.add('active');
+  // 첫 로딩에만 전체화면 로더를 띄우고, 자동/수동 새로고침 때는 새로고침 버튼 스피너만으로 체감 속도를 높인다.
+  if (isFirstLoad) document.getElementById('loadingOverlay').classList.add('active');
   document.getElementById('currentTime').textContent =
     new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
-  // 동시 병렬 호출 시 이 공공API의 동시접속 제한으로 일부 역이 간헐적으로 실패하는 것을 막기 위해 순차 호출한다.
-  const results = [];
-  for (const st of cfg.stations) {
-    try {
-      results.push({ status: 'fulfilled', value: await fetchArrivals(st.name) });
-    } catch (e) {
-      results.push({ status: 'rejected', reason: e });
-    }
-  }
+  // 완전 동시 호출은 이 공공API의 동시접속 제한에 걸릴 수 있어, 역마다 약간의 간격(stagger)을 두고
+  // 시작하되 완료는 기다리지 않아 순차 호출보다 훨씬 빠르게 끝난다.
+  const results = await Promise.allSettled(
+    cfg.stations.map((st, i) => wait(i * 250).then(() => fetchArrivals(st.name)))
+  );
   const dataList = results.map(r => r.status === 'fulfilled' ? r.value : []);
   const rejectedN = results.filter(r => r.status === 'rejected').length;
 
@@ -641,6 +638,7 @@ async function fetchAll() {
 
   document.getElementById('loadingOverlay').classList.remove('active');
   btn.classList.remove('spinning');
+  isFirstLoad = false;
   startCountdown();
 }
 
@@ -664,6 +662,16 @@ function startCountdown() {
 
 document.getElementById('updateDate').textContent =
   'updated ' + new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').replace(/\.$/, '');
+
+// 시간대에 따라 출근/퇴근 탭을 자동으로 선택 (04:00~12:59 출근, 그 외 퇴근)
+(() => {
+  const hour = new Date().getHours();
+  const autoIdx = (hour >= 4 && hour < 13) ? 0 : 1;
+  if (autoIdx !== currentRouteIdx) {
+    currentRouteIdx = autoIdx;
+    document.querySelectorAll('.route-tab').forEach((t, i) => t.classList.toggle('active', i === autoIdx));
+  }
+})();
 
 loadAlarmState();
 applyAlarmStateToUI();
