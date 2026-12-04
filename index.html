@@ -280,8 +280,8 @@ const ROUTES = [
     destLabel: '집까지',
     kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
     stations: [
-      { name: '시청',   line: '2호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1002' },
-      { name: '노량진', line: '1호선', sub: '승차 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
+      { name: '을지로3가', line: '2호선', sub: '승차 · 시청 방면', filter: null, subwayId: '1002' },
+      { name: '시청',     line: '1호선', sub: '환승 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
     ],
     segments: [
       { label: '도보', min: 5 }, { label: '승차', min: 4 }, { label: '환승', min: 4 },
@@ -517,6 +517,12 @@ function etaMin(sec) {
   return Math.max(0, Math.round(sec / 60));
 }
 
+// 현재 시각 기준 n분 후 시각을 'HH:MM'로 변환 (승차/도착 예정 시각 표시용)
+function clockAfter(minutesFromNow) {
+  const t = new Date(Date.now() + minutesFromNow * 60000);
+  return t.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
 function renderArrivalCard(stationCfg, arrivals) {
   const sameLine = arrivals.filter(a => a.subwayId === stationCfg.subwayId);
   const rows = sameLine.slice(0, 4);
@@ -535,7 +541,7 @@ function renderArrivalCard(stationCfg, arrivals) {
           <div class="arrival-dest">${a.dest ? a.dest + ' 방면' : (a.msg || '')}</div>
         </div>
         <div class="arrival-eta${m !== null && m <= 2 ? ' soon' : ''}">
-          ${m !== null ? m : '-'}<small>${m !== null ? '분' : a.msg || ''}</small>
+          ${m !== null ? m : '-'}<small>${m !== null ? `분 · ${clockAfter(m)} 승차` : a.msg || ''}</small>
         </div>
       </div>`;
   }).join('') : `<div class="arrival-empty">실시간 도착정보 없음</div>`;
@@ -589,9 +595,9 @@ function render(cfg, dataList) {
 
   document.getElementById('summaryText').innerHTML =
     (realtime?.card.primaryEtaMin != null
-      ? `다음 ${realtimeStationName}역 열차까지 <strong>${wait}분</strong>. `
+      ? `다음 ${realtimeStationName}역 열차까지 <strong>${wait}분</strong> (<strong>${clockAfter(wait)}</strong> 승차). `
       : `${realtimeStationName}역 실시간 정보 없음 — 평균 배차로 추정. `) +
-    `지금 출발하면 <strong>${cfg.destLabel}</strong> 약 <strong>${total}분</strong> 예상.`;
+    `지금 출발하면 <strong>${cfg.destLabel}</strong> 약 <strong>${total}분</strong>, <strong>${clockAfter(total)}</strong> 도착 예상.`;
 
   const parts = [];
   cfg.segments.forEach((s, i) => {
