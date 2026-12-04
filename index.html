@@ -41,6 +41,16 @@
   .detour-btn:hover { background:rgba(245,200,66,.08); }
   .detour-btn.active { background:rgba(245,200,66,.12); border-color:var(--yellow); }
 
+  .variant-wrap { display:none; gap:8px; margin-bottom:10px; }
+  .variant-wrap.active { display:flex; }
+  .variant-btn {
+    flex:1; background:var(--surface2); border:1px solid var(--border);
+    color:var(--text-muted); border-radius:8px; padding:8px 6px;
+    font-size:11px; font-family:'Noto Sans KR',sans-serif; font-weight:700;
+    cursor:pointer; transition:all .2s; text-align:center;
+  }
+  .variant-btn.active { border-color:var(--yellow); color:var(--yellow); background:rgba(245,200,66,.08); }
+
   /* 헤더 */
   .header { margin-bottom:24px; }
   .header-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
@@ -197,6 +207,10 @@
   </div>
 
   <div class="notice warn" id="detourBanner">⚠ 파업 우회 모드 — 9호선·5호선 경유 (1호선 미이용)</div>
+  <div class="variant-wrap" id="detourVariantWrap">
+    <button class="variant-btn active" data-variant="chungjeongno" onclick="switchDetourVariant('chungjeongno')">충정로 환승 (2호선)</button>
+    <button class="variant-btn" data-variant="jongno3ga" onclick="switchDetourVariant('jongno3ga')">종로3가 환승 (3호선)</button>
+  </div>
   <div class="notice err"  id="errorBanner">실시간 정보를 불러올 수 없습니다.</div>
   <div class="notice info" id="infoBanner"></div>
   <div id="sourceWrap"><span class="source-tag">🚇 서울시 지하철 실시간 도착정보</span></div>
@@ -290,43 +304,80 @@ const ROUTES = [
   },
 ];
 
-// 파업(코레일 구간) 우회: 1호선을 아예 타지 않고 9호선(여의도)→5호선(충정로)→2호선으로 환승.
-// 2호선 환승 구간만 순환선 방향(내선/외선)이 불확실해 필터 없이 라벨만 표시.
-const DETOUR_ROUTES = [
-  {
-    key: 'to_office_detour',
-    title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
-    destLabel: 'CPBC 사무실까지',
-    kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
-    stations: [
-      { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
-      { name: '여의도', line: '5호선', sub: '환승 · 충정로 방면', filter: EAST_TERMINI_5, subwayId: '1005' },
-      { name: '충정로', line: '2호선', sub: '환승 · 을지로3가 방면', filter: null, subwayId: '1002' },
-    ],
-    segments: [
-      { label: '도보', min: 13 }, { label: '승차', min: 6 }, { label: '환승', min: 5 },
-      { label: '승차', min: 9 }, { label: '환승', min: 4 }, { label: '승차', min: 7 }, { label: '도보', min: 5 },
-    ],
-  },
-  {
-    key: 'to_home_detour',
-    title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
-    destLabel: '집까지',
-    kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
-    stations: [
-      { name: '을지로3가', line: '2호선', sub: '승차 · 충정로 방면', filter: null, subwayId: '1002' },
-      { name: '충정로',     line: '5호선', sub: '환승 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
-      { name: '여의도',     line: '9호선', sub: '환승 · 노량진 방면', filter: EAST_TERMINI_9, subwayId: '1009' },
-    ],
-    segments: [
-      { label: '도보', min: 5 }, { label: '승차', min: 7 }, { label: '환승', min: 4 },
-      { label: '승차', min: 9 }, { label: '환승', min: 5 }, { label: '승차', min: 6 }, { label: '도보', min: 13 },
-    ],
-  },
-];
+// 파업(코레일 구간) 우회: 1호선을 아예 타지 않고 9호선(여의도)→5호선→2·3호선으로 환승.
+// 5호선→을지로3가 쪽 마지막 환승역은 "충정로(2호선)"와 "종로3가(3호선)" 두 갈래가 가능해서 둘 다 넣고 토글로 전환한다.
+// 2·3호선 환승 구간만 순환선 방향(내선/외선)이 불확실해 필터 없이 라벨만 표시.
+// 종로3가 경로의 승차/환승 분(segments)은 역간 정거장 수 기준 추정치이며, 카카오맵으로 실제 확인을 권장.
+const DETOUR_VARIANTS = {
+  chungjeongno: [
+    {
+      key: 'to_office_detour_c',
+      title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
+      destLabel: 'CPBC 사무실까지',
+      kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
+      stations: [
+        { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
+        { name: '여의도', line: '5호선', sub: '환승 · 충정로 방면', filter: EAST_TERMINI_5, subwayId: '1005' },
+        { name: '충정로', line: '2호선', sub: '환승 · 을지로3가 방면', filter: null, subwayId: '1002' },
+      ],
+      segments: [
+        { label: '도보', min: 13 }, { label: '승차', min: 6 }, { label: '환승', min: 5 },
+        { label: '승차', min: 9 }, { label: '환승', min: 4 }, { label: '승차', min: 7 }, { label: '도보', min: 5 },
+      ],
+    },
+    {
+      key: 'to_home_detour_c',
+      title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
+      destLabel: '집까지',
+      kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
+      stations: [
+        { name: '을지로3가', line: '2호선', sub: '승차 · 충정로 방면', filter: null, subwayId: '1002' },
+        { name: '충정로',     line: '5호선', sub: '환승 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
+        { name: '여의도',     line: '9호선', sub: '환승 · 노량진 방면', filter: EAST_TERMINI_9, subwayId: '1009' },
+      ],
+      segments: [
+        { label: '도보', min: 5 }, { label: '승차', min: 7 }, { label: '환승', min: 4 },
+        { label: '승차', min: 9 }, { label: '환승', min: 5 }, { label: '승차', min: 6 }, { label: '도보', min: 13 },
+      ],
+    },
+  ],
+  jongno3ga: [
+    {
+      key: 'to_office_detour_j',
+      title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
+      destLabel: 'CPBC 사무실까지',
+      kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
+      stations: [
+        { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
+        { name: '여의도', line: '5호선', sub: '환승 · 종로3가 방면', filter: EAST_TERMINI_5, subwayId: '1005' },
+        { name: '종로3가', line: '3호선', sub: '환승 · 을지로3가 방면', filter: null, subwayId: '1003' },
+      ],
+      segments: [
+        { label: '도보', min: 13 }, { label: '승차', min: 6 }, { label: '환승', min: 5 },
+        { label: '승차', min: 13 }, { label: '환승', min: 4 }, { label: '승차', min: 2 }, { label: '도보', min: 5 },
+      ],
+    },
+    {
+      key: 'to_home_detour_j',
+      title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
+      destLabel: '집까지',
+      kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
+      stations: [
+        { name: '을지로3가', line: '3호선', sub: '승차 · 종로3가 방면', filter: null, subwayId: '1003' },
+        { name: '종로3가',   line: '5호선', sub: '환승 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
+        { name: '여의도',     line: '9호선', sub: '환승 · 노량진 방면', filter: EAST_TERMINI_9, subwayId: '1009' },
+      ],
+      segments: [
+        { label: '도보', min: 5 }, { label: '승차', min: 2 }, { label: '환승', min: 4 },
+        { label: '승차', min: 13 }, { label: '환승', min: 5 }, { label: '승차', min: 6 }, { label: '도보', min: 13 },
+      ],
+    },
+  ],
+};
 
 let currentRouteIdx = 0;
 let detourMode = false;
+let detourVariant = 'chungjeongno'; // 'chungjeongno' | 'jongno3ga'
 let timer = null;
 
 /* ===== 출발 알림 ===== */
@@ -460,7 +511,7 @@ function checkTimeAlarm() {
 }
 
 function currentRoutes() {
-  return detourMode ? DETOUR_ROUTES : ROUTES;
+  return detourMode ? DETOUR_VARIANTS[detourVariant] : ROUTES;
 }
 
 function switchRoute(idx) {
@@ -477,6 +528,15 @@ function toggleDetour() {
   btn.classList.toggle('active', detourMode);
   btn.textContent = detourMode ? '✅ 평소 경로로 돌아가기' : '🚧 앗 파업이다! 9·5호선 우회로 보기';
   document.getElementById('detourBanner').classList.toggle('active', detourMode);
+  document.getElementById('detourVariantWrap').classList.toggle('active', detourMode);
+  if (timer) clearInterval(timer);
+  fetchAll();
+}
+
+function switchDetourVariant(variant) {
+  if (variant === detourVariant) return;
+  detourVariant = variant;
+  document.querySelectorAll('.variant-btn').forEach(b => b.classList.toggle('active', b.dataset.variant === variant));
   if (timer) clearInterval(timer);
   fetchAll();
 }
