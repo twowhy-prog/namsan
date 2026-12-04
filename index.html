@@ -195,9 +195,11 @@
 
 <script>
 const SEOUL_KEY = '6b5641785574776f3934586d49584d';
-// 실시간 도착정보: http(s)://swopenapi.seoul.go.kr/api/subway/{key}/json/realtimeStationArrival/0/{n}/{역명}
+// 이 API는 HTTPS(443)를 받지 않아 https로 직접 호출하면 연결이 타임아웃됨(net::ERR_CONNECTION_TIMED_OUT).
+// http로 직접 호출하면 HTTPS 페이지(GitHub Pages)에서 mixed content로 즉시 차단되므로,
+// 아래 fetchArrivals()에서 직접 호출 실패 시 CORS 프록시가 서버 쪽에서 http로 대신 호출하게 한다.
 const ARRIVAL_URL = (station) =>
-  `https://swopenapi.seoul.go.kr/api/subway/${SEOUL_KEY}/json/realtimeStationArrival/0/10/${encodeURIComponent(station)}`;
+  `http://swopenapi.seoul.go.kr/api/subway/${SEOUL_KEY}/json/realtimeStationArrival/0/10/${encodeURIComponent(station)}`;
 
 const HOME   = { name: '신동아리버파크', address: '서울 동작구 만양로 19', kakao: '만양로 19' };
 // 평화빌딩(CPBC), 저동1가 — 가장 가까운 역은 을지로3가(2·3호선). 명동역·충무로역도 도보권.
