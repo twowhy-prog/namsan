@@ -200,61 +200,85 @@ const ARRIVAL_URL = (station) =>
   `https://swopenapi.seoul.go.kr/api/subway/${SEOUL_KEY}/json/realtimeStationArrival/0/10/${encodeURIComponent(station)}`;
 
 const HOME   = { name: '신동아리버파크', address: '서울 동작구 만양로 19', kakao: '만양로 19' };
+// 평화빌딩(CPBC), 저동1가 — 가장 가까운 역은 을지로3가(2·3호선). 명동역·충무로역도 도보권.
 const OFFICE = { name: 'CPBC 사무실',   address: '서울 중구 삼일대로 330', kakao: '삼일대로 330' };
-
-// 고정 구간(도보/승차) 추정 시간 — 분 단위. 방향 필터가 걸린 역의 대기시간만 실시간 반영, 나머지는 보수적 평균치.
-const SEG_NORMAL = { walk1: 13, ride1: 10, transferWalk: 4, ride2: 2, walk2: 3 };
-// 우회로(9·5호선)는 환승·도보 구간이 더 길어 평소보다 소요시간이 늘어남 — 모두 추정치
-const SEG_DETOUR = { walk1: 13, ride1: 6, transferWalk: 5, ride2: 10, walk2: 15 };
 
 // 1호선 경부선 상행(도심/서울역·시청 방면) 종착역 — 출근용 방향 필터
 const UP_TERMINI   = ['소요산','동두천','양주','의정부','광운대','청량리'];
 // 1호선 경부선 하행(수원·인천·천안 방면) 종착역 — 퇴근용 방향 필터
 const DOWN_TERMINI = ['천안','신창','서동탄','수원','인천','병점','광명','구로'];
-// 9호선 개화 방향(서쪽, 여의도 경유) 종착역 — 우회 출근용 방향 필터
+// 9호선 개화 방향(서쪽, 여의도 경유) 종착역 — 우회 출근 1구간 방향 필터
 const UP_TERMINI_9   = ['개화','김포공항'];
-// 5호선 방화 방향(서쪽, 여의도 경유) 종착역 — 우회 퇴근용 방향 필터
+// 9호선 중앙보훈병원 방향(동쪽, 노량진 경유) 종착역 — 우회 퇴근 3구간 방향 필터
+const EAST_TERMINI_9 = ['중앙보훈병원','올림픽공원'];
+// 5호선 상일동·마천 방향(동쪽, 충정로 경유) 종착역 — 우회 출근 2구간 방향 필터
+const EAST_TERMINI_5 = ['상일동','마천','하남검단산'];
+// 5호선 방화 방향(서쪽, 여의도 경유) 종착역 — 우회 퇴근 2구간 방향 필터
 const DOWN_TERMINI_5 = ['방화'];
 
 const ROUTES = [
   {
     key: 'to_office',
     title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
-    station1: { name: '노량진', line: '1호선', sub: '승차 · 시청 방면 (도심행)', filter: UP_TERMINI, subwayId: '1001' },
-    station2: { name: '시청',   line: '2호선', sub: '환승 · 을지로입구 방면', filter: null, subwayId: '1002' },
     destLabel: 'CPBC 사무실까지',
     kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
-    seg: SEG_NORMAL,
+    stations: [
+      { name: '노량진', line: '1호선', sub: '승차 · 시청 방면 (도심행)', filter: UP_TERMINI, subwayId: '1001' },
+      { name: '시청',   line: '2호선', sub: '환승 · 을지로3가 방면', filter: null, subwayId: '1002' },
+    ],
+    segments: [
+      { label: '도보', min: 13 }, { label: '승차', min: 10 }, { label: '환승', min: 4 },
+      { label: '승차', min: 4 }, { label: '도보', min: 5 },
+    ],
   },
   {
     key: 'to_home',
     title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
-    station1: { name: '시청',   line: '2호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1002' },
-    station2: { name: '노량진', line: '1호선', sub: '승차 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
     destLabel: '집까지',
     kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
-    seg: SEG_NORMAL,
+    stations: [
+      { name: '시청',   line: '2호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1002' },
+      { name: '노량진', line: '1호선', sub: '승차 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
+    ],
+    segments: [
+      { label: '도보', min: 5 }, { label: '승차', min: 4 }, { label: '환승', min: 4 },
+      { label: '승차', min: 10 }, { label: '도보', min: 13 },
+    ],
   },
 ];
 
+// 파업(코레일 구간) 우회: 1호선을 아예 타지 않고 9호선(여의도)→5호선(충정로)→2호선으로 환승.
+// 2호선 환승 구간만 순환선 방향(내선/외선)이 불확실해 필터 없이 라벨만 표시.
 const DETOUR_ROUTES = [
   {
     key: 'to_office_detour',
     title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
-    station1: { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
-    station2: { name: '여의도', line: '5호선', sub: '환승 · 광화문 방면', filter: null, subwayId: '1005' },
-    destLabel: '광화문역 하차 후 도보로 CPBC 사무실까지',
+    destLabel: 'CPBC 사무실까지',
     kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
-    seg: SEG_DETOUR,
+    stations: [
+      { name: '노량진', line: '9호선', sub: '승차 · 여의도 방면', filter: UP_TERMINI_9, subwayId: '1009' },
+      { name: '여의도', line: '5호선', sub: '환승 · 충정로 방면', filter: EAST_TERMINI_5, subwayId: '1005' },
+      { name: '충정로', line: '2호선', sub: '환승 · 을지로3가 방면', filter: null, subwayId: '1002' },
+    ],
+    segments: [
+      { label: '도보', min: 13 }, { label: '승차', min: 6 }, { label: '환승', min: 5 },
+      { label: '승차', min: 9 }, { label: '환승', min: 4 }, { label: '승차', min: 7 }, { label: '도보', min: 5 },
+    ],
   },
   {
     key: 'to_home_detour',
     title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
-    station1: { name: '광화문', line: '5호선', sub: '승차 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
-    station2: { name: '여의도', line: '9호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1009' },
-    destLabel: '노량진역 하차 후 도보로 집까지',
+    destLabel: '집까지',
     kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
-    seg: SEG_DETOUR,
+    stations: [
+      { name: '을지로3가', line: '2호선', sub: '승차 · 충정로 방면', filter: null, subwayId: '1002' },
+      { name: '충정로',     line: '5호선', sub: '환승 · 여의도 방면 (집 방향)', filter: DOWN_TERMINI_5, subwayId: '1005' },
+      { name: '여의도',     line: '9호선', sub: '환승 · 노량진 방면', filter: EAST_TERMINI_9, subwayId: '1009' },
+    ],
+    segments: [
+      { label: '도보', min: 5 }, { label: '승차', min: 7 }, { label: '환승', min: 4 },
+      { label: '승차', min: 9 }, { label: '환승', min: 5 }, { label: '승차', min: 6 }, { label: '도보', min: 13 },
+    ],
   },
 ];
 
@@ -341,19 +365,13 @@ function renderArrivalCard(stationCfg, arrivals) {
   return { html, primaryEtaMin };
 }
 
-function render(cfg, s1Data, s2Data) {
+function render(cfg, dataList) {
   document.getElementById('routeTitle').innerHTML = cfg.title;
 
   const wrap = document.getElementById('cardsContainer');
   wrap.innerHTML = '';
 
-  const card1 = renderArrivalCard(cfg.station1, s1Data);
-  const card2 = renderArrivalCard(cfg.station2, s2Data);
-
-  const stations = [
-    { cfg: cfg.station1, card: card1 },
-    { cfg: cfg.station2, card: card2 },
-  ];
+  const stations = cfg.stations.map((st, i) => ({ cfg: st, card: renderArrivalCard(st, dataList[i]) }));
 
   stations.forEach(({ cfg: st, card }) => {
     const isRealtime = !!st.filter;
@@ -371,12 +389,11 @@ function render(cfg, s1Data, s2Data) {
     wrap.appendChild(el);
   });
 
-  // 요약: 방향 필터가 걸린(실시간 신뢰 가능한) 역의 대기시간만 반영, 나머지는 고정 추정치
+  // 요약: 방향 필터가 걸린(실시간 신뢰 가능한) 역 중 가장 먼저 타는 역의 대기시간만 반영, 나머지는 고정 추정치
   const realtime = stations.find(s => s.cfg.filter);
   const realtimeStationName = realtime?.cfg.name;
   const wait = realtime?.card.primaryEtaMin ?? 5; // 정보 없을 때는 평균 배차 간격으로 가정
-  const seg = cfg.seg;
-  const fixedTotal = seg.walk1 + seg.ride1 + seg.transferWalk + seg.ride2 + seg.walk2;
+  const fixedTotal = cfg.segments.reduce((sum, s) => sum + s.min, 0);
   const total = fixedTotal + wait;
 
   document.getElementById('summaryText').innerHTML =
@@ -384,8 +401,13 @@ function render(cfg, s1Data, s2Data) {
       ? `다음 ${realtimeStationName}역 열차까지 <strong>${wait}분</strong>. `
       : `${realtimeStationName}역 실시간 정보 없음 — 평균 배차로 추정. `) +
     `지금 출발하면 <strong>${cfg.destLabel}</strong> 약 <strong>${total}분</strong> 예상.`;
-  document.getElementById('summaryBreak').textContent =
-    `도보 ${seg.walk1}분 + 대기 ${wait}분 + 승차 ${seg.ride1}분 + 환승 ${seg.transferWalk}분 + 승차 ${seg.ride2}분 + 도보 ${seg.walk2}분 (고정 구간은 추정치)`;
+
+  const parts = [];
+  cfg.segments.forEach((s, i) => {
+    parts.push(`${s.label} ${s.min}분`);
+    if (i === 0) parts.push(`대기 ${wait}분`);
+  });
+  document.getElementById('summaryBreak').textContent = parts.join(' + ') + ' (고정 구간은 추정치)';
 
   document.getElementById('mapBtn').href =
     `https://map.kakao.com/?sName=${encodeURIComponent(cfg.kakaoFrom)}&eName=${encodeURIComponent(cfg.kakaoTo)}`;
@@ -400,21 +422,17 @@ async function fetchAll() {
   document.getElementById('currentTime').textContent =
     new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
-  const [s1, s2] = await Promise.allSettled([
-    fetchArrivals(cfg.station1.name),
-    fetchArrivals(cfg.station2.name),
-  ]);
+  const results = await Promise.allSettled(cfg.stations.map(st => fetchArrivals(st.name)));
+  const dataList = results.map(r => r.status === 'fulfilled' ? r.value : []);
+  const rejectedN = results.filter(r => r.status === 'rejected').length;
 
-  const s1Data = s1.status === 'fulfilled' ? s1.value : [];
-  const s2Data = s2.status === 'fulfilled' ? s2.value : [];
-
-  if (s1.status === 'rejected' && s2.status === 'rejected') {
+  if (rejectedN === results.length) {
     document.getElementById('errorBanner').classList.add('active');
-  } else if (s1.status === 'rejected' || s2.status === 'rejected') {
+  } else if (rejectedN > 0) {
     showInfo('일부 역의 실시간 정보를 불러오지 못했습니다.');
   }
 
-  render(cfg, s1Data, s2Data);
+  render(cfg, dataList);
 
   document.getElementById('loadingOverlay').classList.remove('active');
   btn.classList.remove('spinning');
