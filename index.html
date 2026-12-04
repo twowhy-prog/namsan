@@ -481,8 +481,8 @@ function toggleDetour() {
   fetchAll();
 }
 
-async function rawFetchJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+async function rawFetchJson(url, timeoutMs) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`http ${r.status}`);
   return r.json();
 }
@@ -491,11 +491,16 @@ async function fetchArrivals(stationName) {
   const url = ARRIVAL_URL(stationName);
   let j;
   try {
-    j = await rawFetchJson(url);
+    // http 직접 호출은 HTTPS 페이지의 mixed-content 차단으로 즉시 실패하므로 타임아웃을 짧게 둔다.
+    j = await rawFetchJson(url, 4000);
   } catch (directErr) {
-    // 서울시 API가 브라우저 직접 호출(CORS)을 막는 경우를 대비한 우회 경로
+    // CORS 우회 프록시 경로 — 모바일 데이터망은 왕복 지연이 길 수 있어 넉넉한 타임아웃으로 1회 재시도한다.
     const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-    j = await rawFetchJson(proxied);
+    try {
+      j = await rawFetchJson(proxied, 15000);
+    } catch (proxyErr) {
+      j = await rawFetchJson(proxied, 15000);
+    }
   }
   const list = j?.realtimeArrivalList || [];
   return list.map(it => ({
