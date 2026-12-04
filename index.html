@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>실시간 경로 안내</title>
+<title>실시간 지하철 경로 안내</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -21,12 +21,12 @@
   }
   .container { position:relative; z-index:1; max-width:420px; margin:0 auto; padding:24px 16px 40px; }
 
-  /* 경로 탭 */
+  /* 탭 */
   .route-tabs { display:flex; gap:8px; margin-bottom:20px; }
   .route-tab {
     flex:1; background:var(--surface); border:1px solid var(--border);
-    color:var(--text-muted); border-radius:10px; padding:10px 6px;
-    font-size:11px; font-family:'Noto Sans KR',sans-serif; font-weight:500;
+    color:var(--text-muted); border-radius:10px; padding:12px 6px;
+    font-size:13px; font-family:'Noto Sans KR',sans-serif; font-weight:700;
     cursor:pointer; transition:all .2s; text-align:center; line-height:1.4;
   }
   .route-tab.active { border-color:var(--accent); color:var(--accent); background:rgba(74,158,255,.08); }
@@ -37,8 +37,8 @@
   .header-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
   .route-label { font-size:11px; font-family:'DM Mono',monospace; color:var(--text-muted); letter-spacing:.15em; text-transform:uppercase; }
   .update-date { font-size:10px; font-family:'DM Mono',monospace; color:var(--text-muted); }
-  .route-title { font-size:22px; font-weight:900; letter-spacing:-.5px; display:flex; align-items:center; gap:10px; }
-  .route-arrow { color:var(--accent); font-size:18px; }
+  .route-title { font-size:20px; font-weight:900; letter-spacing:-.5px; display:flex; align-items:center; gap:8px; }
+  .route-arrow { color:var(--accent); font-size:16px; }
   .meta-row { display:flex; align-items:center; justify-content:space-between; margin-top:10px; }
   .time-info { font-family:'DM Mono',monospace; font-size:12px; color:var(--text-muted); }
   .time-info span { color:var(--text-dim); }
@@ -64,7 +64,6 @@
     background:var(--surface2); border:1px solid var(--border);
     border-radius:6px; padding:2px 7px; margin-bottom:12px;
   }
-  .source-tag.kakao { border-color:rgba(254,229,0,.3); color:#c8b800; background:rgba(254,229,0,.05); }
 
   /* 카드 */
   .cards { display:flex; flex-direction:column; gap:12px; margin-bottom:20px; }
@@ -76,8 +75,8 @@
   }
   .card:nth-child(1){animation-delay:.05s} .card:nth-child(2){animation-delay:.12s} .card:nth-child(3){animation-delay:.19s}
   .card:hover { transform:translateY(-2px); }
-  .card.recommended { border-color:var(--green); background:linear-gradient(135deg,#151820 0%,#0d1a12 100%); }
-  .card.recommended::before {
+  .card.primary { border-color:var(--green); background:linear-gradient(135deg,#151820 0%,#0d1a12 100%); }
+  .card.primary::before {
     content:''; position:absolute; top:0; left:0; right:0; height:2px;
     background:linear-gradient(90deg,transparent,var(--green),transparent);
   }
@@ -87,32 +86,36 @@
   }
   @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
 
-  .card-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
-  .tunnel-name { font-size:18px; font-weight:700; letter-spacing:-.3px; }
+  .card-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px; }
+  .tunnel-name { font-size:17px; font-weight:700; letter-spacing:-.3px; }
   .tunnel-sub { font-size:12px; color:var(--text-muted); margin-top:3px; font-family:'DM Mono',monospace; }
   .badges { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
   .badge-rec  { background:var(--green); color:#000; font-size:10px; font-weight:700; padding:3px 8px; border-radius:20px; }
   .badge-cong { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; }
   .badge-green  { background:rgba(34,217,138,.15); color:var(--green); }
   .badge-yellow { background:rgba(245,200,66,.15);  color:var(--yellow); }
-  .badge-red    { background:rgba(240,74,106,.15);  color:var(--red); }
   .badge-gray   { background:rgba(90,96,112,.15);   color:var(--text-muted); }
 
-  .card-stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
-  .stat { background:var(--surface2); border-radius:10px; padding:10px 10px; }
-  .stat.hl { border:1px solid rgba(34,217,138,.25); background:rgba(34,217,138,.06); }
-  .stat-label { font-size:9px; color:var(--text-muted); font-family:'DM Mono',monospace; letter-spacing:.06em; text-transform:uppercase; margin-bottom:4px; }
-  .stat-value { font-size:19px; font-weight:700; font-family:'DM Mono',monospace; line-height:1; }
-  .stat-unit  { font-size:11px; color:var(--text-muted); font-weight:400; margin-left:1px; }
-
-  .speed-bar-wrap { margin-top:12px; height:4px; background:var(--surface2); border-radius:2px; overflow:hidden; }
-  .speed-bar { height:100%; border-radius:2px; transition:width .8s cubic-bezier(.4,0,.2,1); }
+  .arrival-list { display:flex; flex-direction:column; gap:6px; }
+  .arrival-row {
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--surface2); border-radius:10px; padding:9px 12px;
+  }
+  .arrival-row.primary-dir { border:1px solid rgba(34,217,138,.3); background:rgba(34,217,138,.06); }
+  .arrival-left { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .arrival-dir { font-size:12px; font-weight:700; color:var(--text); }
+  .arrival-dest { font-size:11px; color:var(--text-muted); font-family:'DM Mono',monospace; }
+  .arrival-eta { font-size:16px; font-weight:700; font-family:'DM Mono',monospace; color:var(--accent); white-space:nowrap; }
+  .arrival-eta.soon { color:var(--green); }
+  .arrival-eta small { font-size:10px; color:var(--text-muted); font-weight:400; margin-left:2px; }
+  .arrival-empty { font-size:12px; color:var(--text-muted); text-align:center; padding:10px 0; font-family:'DM Mono',monospace; }
 
   /* 요약 + 버튼 */
   .summary { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:18px 20px; margin-bottom:14px; }
   .summary-label { font-size:11px; font-family:'DM Mono',monospace; color:var(--text-muted); letter-spacing:.12em; text-transform:uppercase; margin-bottom:6px; }
   .summary-text  { font-size:15px; font-weight:500; line-height:1.6; }
   .summary-text strong { color:var(--green); }
+  .summary-break { font-size:11px; color:var(--text-muted); font-family:'DM Mono',monospace; margin-top:8px; line-height:1.6; }
   .map-btn {
     display:block; width:100%; background:#FEE500; color:#000;
     font-family:'Noto Sans KR',sans-serif; font-size:15px; font-weight:700;
@@ -120,26 +123,8 @@
     border:none; cursor:pointer; transition:opacity .2s, transform .1s;
   }
   .map-btn:hover { opacity:.9; } .map-btn:active { transform:scale(.99); }
+  .map-hint { text-align:center; font-size:11px; color:var(--text-muted); margin-top:8px; }
   .auto-refresh { text-align:center; font-size:11px; font-family:'DM Mono',monospace; color:var(--text-muted); margin-top:16px; }
-
-  /* GPS 버튼 */
-  .gps-btn {
-    background:var(--surface2); border:1px solid var(--border); color:var(--text-dim);
-    border-radius:8px; padding:6px 11px; font-size:12px; font-family:'Noto Sans KR',sans-serif;
-    cursor:pointer; display:flex; align-items:center; gap:5px; transition:all .2s; white-space:nowrap;
-  }
-  .gps-btn:hover:not(.active):not(.loading) { color:var(--text); }
-  .gps-btn.active { border-color:var(--green); color:var(--green); background:rgba(34,217,138,.08); }
-  .gps-btn.loading { border-color:var(--yellow); color:var(--yellow); pointer-events:none; }
-  .gps-dot { width:6px; height:6px; border-radius:50%; background:currentColor; display:inline-block; flex-shrink:0; }
-  .gps-btn.active .gps-dot { animation:gpsPulse 1.4s ease-in-out infinite; }
-  @keyframes gpsPulse { 0%,100%{opacity:1} 50%{opacity:.25} }
-  .header-btns { display:flex; gap:6px; align-items:center; }
-  .gps-origin-label {
-    display:none; font-size:11px; font-family:'DM Mono',monospace;
-    color:var(--green); margin-top:5px; letter-spacing:.04em;
-  }
-  .gps-origin-label.active { display:block; }
 
   /* 로딩 */
   .loading-overlay {
@@ -155,273 +140,91 @@
 
 <div class="loading-overlay" id="loadingOverlay">
   <div class="loader"></div>
-  <div class="loading-text" id="loadingText">경로 소요시간 조회 중...</div>
+  <div class="loading-text">실시간 도착정보 조회 중...</div>
 </div>
 
 <div class="container">
 
   <div class="route-tabs">
-    <button class="route-tab active" id="tab0" onclick="switchRoute(0)">삼일대로330<br>→ 원베일리</button>
-    <button class="route-tab" id="tab1" onclick="switchRoute(1)">원베일리<br>→ 고덕로210</button>
-    <button class="route-tab" id="tab2" onclick="switchRoute(2)">원베일리<br>→ 삼일대로330</button>
+    <button class="route-tab active" id="tab0" onclick="switchRoute(0)">🏠→🏢 출근</button>
+    <button class="route-tab" id="tab1" onclick="switchRoute(1)">🏢→🏠 퇴근</button>
   </div>
 
   <div class="header">
     <div class="header-top">
-      <div class="route-label">실시간 경로 선택</div>
-      <div class="update-date">updated 2026.04.24</div>
+      <div class="route-label">실시간 지하철 안내</div>
+      <div class="update-date" id="updateDate"></div>
     </div>
-    <div class="route-title" id="routeTitle">삼일대로330 <span class="route-arrow">→</span> 원베일리</div>
+    <div class="route-title" id="routeTitle">신동아리버파크 <span class="route-arrow">→</span> CPBC 사무실</div>
     <div class="meta-row">
       <div class="time-info"><span id="currentTime">--:--</span> 기준</div>
-      <div class="header-btns">
-        <button class="gps-btn" id="gpsBtn" onclick="toggleGps()">
-          <span class="gps-dot"></span>현재 위치
-        </button>
-        <button class="refresh-btn" id="refreshBtn" onclick="fetchAll()">
-          <span class="refresh-icon">↻</span> 새로고침
-        </button>
-      </div>
+      <button class="refresh-btn" id="refreshBtn" onclick="fetchAll()">
+        <span class="refresh-icon">↻</span> 새로고침
+      </button>
     </div>
-    <div class="gps-origin-label" id="gpsOriginLabel">📍 현재 위치에서 출발</div>
   </div>
 
-  <div class="notice warn" id="mockBanner">⚠ 시뮬레이션 데이터 표시 중</div>
-  <div class="notice err"  id="errorBanner">데이터를 불러올 수 없습니다.</div>
+  <div class="notice err"  id="errorBanner">실시간 정보를 불러올 수 없습니다.</div>
   <div class="notice info" id="infoBanner"></div>
-  <div id="sourceWrap"></div>
+  <div id="sourceWrap"><span class="source-tag">🚇 서울시 지하철 실시간 도착정보</span></div>
 
   <div class="cards" id="cardsContainer"></div>
 
   <div class="summary">
-    <div class="summary-label">추천 경로</div>
+    <div class="summary-label">예상 소요시간</div>
     <div class="summary-text" id="summaryText">—</div>
+    <div class="summary-break" id="summaryBreak"></div>
   </div>
 
   <a class="map-btn" id="mapBtn" href="#" target="_blank">🗺 카카오맵으로 길찾기</a>
+  <div class="map-hint">카카오맵 접속 후 '대중교통' 탭을 눌러주세요 — 실제 환승·소요시간은 카카오맵 기준이 정확합니다</div>
   <div class="auto-refresh" id="autoRefreshText">30초 후 자동 갱신</div>
 </div>
 
 <script>
-const TMAP_KEY = 'tLkO3fXgPw2SfZ68amB1sa5ETK2WiYBL2RmuOV62';
 const SEOUL_KEY = '6b5641785574776f3934586d49584d';
-const SEOUL_URL = `https://openapi.seoul.go.kr:8443/${SEOUL_KEY}/json/TrafficInfo/1/500/`;
+// 실시간 도착정보: http(s)://swopenapi.seoul.go.kr/api/subway/{key}/json/realtimeStationArrival/0/{n}/{역명}
+const ARRIVAL_URL = (station) =>
+  `https://swopenapi.seoul.go.kr/api/subway/${SEOUL_KEY}/json/realtimeStationArrival/0/10/${encodeURIComponent(station)}`;
 
-const ROUTE_CONFIGS = [
+const HOME   = { name: '신동아리버파크', address: '서울 동작구 만양로 19', kakao: '만양로 19' };
+const OFFICE = { name: 'CPBC 사무실',   address: '서울 중구 삼일대로 330', kakao: '삼일대로 330' };
+
+// 고정 구간(도보/승차) 추정 시간 — 분 단위. 1호선 대기시간만 실시간 반영, 나머지는 보수적 평균치.
+const SEG = {
+  walkHomeStation: 13,   // 집 → 노량진역(1호선) 도보
+  rideLine1: 10,         // 노량진 ↔ 시청, 1호선 승차
+  transferWalk: 4,       // 시청역 1호선 ↔ 2호선 환승 도보
+  rideLine2: 2,          // 시청 ↔ 을지로입구, 2호선 승차
+  walkOfficeStation: 3,  // 을지로입구역 → 사무실 도보
+};
+
+// 1호선 경부선 상행(도심/서울역·시청 방면) 종착역 — 출근용 방향 필터
+const UP_TERMINI   = ['소요산','동두천','양주','의정부','광운대','청량리'];
+// 1호선 경부선 하행(수원·인천·천안 방면) 종착역 — 퇴근용 방향 필터
+const DOWN_TERMINI = ['천안','신창','서동탄','수원','인천','병점','광명','구로'];
+
+const ROUTES = [
   {
-    originName: '삼일대로330',
-    destName: '원베일리',
-    kakaoOrigin: '삼일대로330',
-    kakaoDest: '반포대교남단 한강시민공원입구',
-    origin: { x: 126.9882123, y: 37.5643705 },
-    dest:   { x: 126.9978184, y: 37.5067324 },  // 반포대교남단.한강시민공원입구
-    destLabel: '원베일리까지',
-    speedLabel: '터널속도',
-    mockBases: [22, 18, 26],
-    mockSpeed: () => Math.floor(Math.random() * 30 + 20),
-    options: [
-      {
-        id:1, name:'남산 1호 터널', sub:'삼일대로 → 이태원역 → 반포대교',
-        wp: { x:126.9876, y:37.56435 },  // 남산1호 터널
-        segDist:1.6, segRatio:0.25, maxSpd:60,
-        kakaoVia: '남산1호터널',
-        skw: ['남산1호','남산 1호','삼일대로'],
-        segs: [
-          {d:1.0, fb:25, kw:['삼일대로','소월로']},
-          {d:1.6, fb:40, kw:['남산1호','남산 1호']},
-          {d:1.2, fb:28, kw:['이태원로','이태원역']},
-          {d:1.4, fb:50, kw:['반포대교']},
-          {d:1.8, fb:30, kw:['신반포로','반포로']},
-        ],
-      },
-      {
-        id:2, name:'남산 2호 터널', sub:'퇴계로 → 반포대교',
-        wp: { x:127.0030231, y:37.5552643 },  // 남산2호 터널
-        segDist:1.7, segRatio:0.25, maxSpd:60,
-        kakaoVia: '남산2호터널',
-        skw: ['남산2호','남산 2호','퇴계로'],
-        segs: [
-          {d:0.9, fb:25, kw:['삼일대로','퇴계로']},
-          {d:1.7, fb:45, kw:['남산2호','남산 2호']},
-          {d:0.9, fb:55, kw:['반포대교']},
-          {d:1.8, fb:35, kw:['반포로','신반포로']},
-        ],
-      },
-      {
-        id:3, name:'남산 3호 터널', sub:'회현사거리 → 이태원로 → 반포대교',
-        wp: { x:126.9830632, y:37.5561567 },  // 남산3호 터널
-        segDist:1.5, segRatio:0.25, maxSpd:60,
-        kakaoVia: '남산3호터널',
-        skw: ['남산3호','남산 3호','회현','이태원로'],
-        segs: [
-          {d:0.9, fb:22, kw:['소공로','명동','회현']},
-          {d:1.5, fb:42, kw:['남산3호','남산 3호']},
-          {d:1.1, fb:28, kw:['이태원로']},
-          {d:1.4, fb:50, kw:['반포대교']},
-          {d:1.8, fb:30, kw:['신반포로','반포로']},
-        ],
-      },
-    ],
+    key: 'to_office',
+    title: `${HOME.name} <span class="route-arrow">→</span> ${OFFICE.name}`,
+    station1: { name: '노량진', line: '1호선', sub: '승차 · 시청 방면 (도심행)', filter: UP_TERMINI, subwayId: '1001' },
+    station2: { name: '시청',   line: '2호선', sub: '환승 · 을지로입구 방면', filter: null, subwayId: '1002' },
+    destLabel: 'CPBC 사무실까지',
+    kakaoFrom: HOME.kakao, kakaoTo: OFFICE.kakao,
   },
   {
-    originName: '원베일리',
-    destName: '고덕로210',
-    kakaoOrigin: '반포대교남단 한강시민공원입구',
-    kakaoDest: '고덕로210',
-    origin: { x: 126.9978184, y: 37.5067324 },  // 반포대교남단.한강시민공원입구
-    dest:   { x: 127.1473218, y: 37.5542385 },
-    destLabel: '고덕로까지',
-    speedLabel: '구간속도',
-    mockBases: [28, 32],
-    mockSpeed: () => Math.floor(Math.random() * 40 + 30),
-    options: [
-      {
-        id:1, name:'올림픽대로', sub:'반포IC → 올림픽대로 → 고덕로',
-        wp: { x:127.0854, y:37.5160 },  // 올림픽대로 잠실 부근
-        segDist:13.0, segRatio:0.72, maxSpd:100,
-        kakaoVia: '올림픽대로',
-        skw: ['올림픽대로'],
-        segs: [
-          {d:1.5, fb:40, kw:['신반포로','반포로','반포IC']},
-          {d:13.0, fb:65, kw:['올림픽대로']},
-          {d:3.5, fb:40, kw:['고덕로','강동']},
-        ],
-      },
-      {
-        id:2, name:'강변북로', sub:'반포대교 → 강변북로 → 고덕로',
-        wp: { x:127.0597, y:37.5382 },  // 강변북로 영동대교 북단 부근
-        segDist:12.0, segRatio:0.68, maxSpd:90,
-        kakaoVia: '강변북로',
-        skw: ['강변북로'],
-        segs: [
-          {d:2.5, fb:35, kw:['신반포로','반포대교']},
-          {d:12.0, fb:60, kw:['강변북로']},
-          {d:4.0, fb:35, kw:['고덕로','강동','천호대교']},
-        ],
-      },
-    ],
-  },
-  {
-    originName: '원베일리',
-    destName: '삼일대로330',
-    kakaoOrigin: '반포대교남단 한강시민공원입구',
-    kakaoDest: '삼일대로330',
-    origin: { x: 126.9978184, y: 37.5067324 },
-    dest:   { x: 126.9882123, y: 37.5643705 },
-    destLabel: '삼일대로까지',
-    speedLabel: '터널속도',
-    mockBases: [20, 24],
-    mockSpeed: () => Math.floor(Math.random() * 30 + 20),
-    options: [
-      {
-        id:1, name:'남산 1호 터널', sub:'반포대교 → 서빙고고가 → 삼일대로',
-        wp: { x:127.0010, y:37.54331 },
-        segDist:1.6, segRatio:0.25, maxSpd:60,
-        kakaoVia: '남산1호터널',
-        skw: ['남산1호','남산 1호','서빙고'],
-        segs: [
-          {d:1.8, fb:30, kw:['신반포로','반포로']},
-          {d:1.4, fb:50, kw:['반포대교']},
-          {d:1.0, fb:35, kw:['서빙고','서빙고고가']},
-          {d:1.6, fb:40, kw:['남산1호','남산 1호']},
-          {d:1.0, fb:25, kw:['소월로','삼일대로']},
-        ],
-      },
-      {
-        id:2, name:'남산 3호 터널', sub:'반포대교 → 녹사평 → 삼일대로',
-        wp: { x:126.9884, y:37.54456 },
-        segDist:1.5, segRatio:0.25, maxSpd:60,
-        kakaoVia: '남산3호터널',
-        skw: ['남산3호','남산 3호','녹사평','회현'],
-        segs: [
-          {d:1.8, fb:30, kw:['신반포로','반포로']},
-          {d:1.4, fb:50, kw:['반포대교']},
-          {d:1.1, fb:28, kw:['녹사평','녹사평로']},
-          {d:1.5, fb:42, kw:['남산3호','남산 3호']},
-          {d:0.9, fb:22, kw:['소공로','명동','회현']},
-        ],
-      },
-    ],
+    key: 'to_home',
+    title: `${OFFICE.name} <span class="route-arrow">→</span> ${HOME.name}`,
+    station1: { name: '시청',   line: '2호선', sub: '환승 · 노량진 방면', filter: null, subwayId: '1002' },
+    station2: { name: '노량진', line: '1호선', sub: '승차 · 집 방면 (수원·인천행)', filter: DOWN_TERMINI, subwayId: '1001' },
+    destLabel: '집까지',
+    kakaoFrom: OFFICE.kakao, kakaoTo: HOME.kakao,
   },
 ];
 
 let currentRouteIdx = 0;
 let timer = null;
-let gpsOrigin = null;
-let gpsActive = false;
-let gpsShortName = null;
-let gpsFullAddress = null;
-
-async function reverseGeocode(lon, lat) {
-  const url = `https://apis.openapi.sk.com/tmap/geo/reversegeocoding?version=1&lon=${lon}&lat=${lat}&reqCoordType=WGS84GEO&resCoordType=WGS84GEO&addressType=A10`;
-  const r = await fetch(url, { headers: { appKey: TMAP_KEY }, signal: AbortSignal.timeout(5000) });
-  if (!r.ok) return null;
-  const j = await r.json();
-  const info = j?.addressInfo;
-  if (!info) return null;
-  const short = info.buildingName || info.eupmyundong || info.emdName || null;
-  const full = info.fullAddress || null;
-  return { short, full };
-}
-
-function setGpsUi(state) {
-  const btn = document.getElementById('gpsBtn');
-  const lbl = document.getElementById('gpsOriginLabel');
-  btn.classList.remove('active', 'loading');
-  if (state === 'active') {
-    btn.classList.add('active');
-    const btnLabel = gpsShortName || '현재 위치';
-    btn.innerHTML = `<span class="gps-dot"></span>${btnLabel}`;
-    lbl.textContent = `📍 ${gpsFullAddress || gpsShortName || '현재 위치'}에서 출발`;
-    lbl.classList.add('active');
-  } else if (state === 'loading') {
-    btn.classList.add('loading');
-    btn.innerHTML = '<span class="gps-dot"></span>위치 확인 중…';
-    lbl.classList.remove('active');
-  } else {
-    btn.innerHTML = '<span class="gps-dot"></span>현재 위치';
-    lbl.classList.remove('active');
-  }
-}
-
-async function toggleGps() {
-  if (gpsActive) {
-    gpsOrigin = null;
-    gpsActive = false;
-    gpsShortName = null;
-    gpsFullAddress = null;
-    setGpsUi('off');
-    fetchAll();
-    return;
-  }
-  if (!navigator.geolocation) {
-    showInfo('이 기기에서는 GPS를 사용할 수 없습니다.');
-    return;
-  }
-  setGpsUi('loading');
-  try {
-    const pos = await new Promise((resolve, reject) =>
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true, timeout: 10000, maximumAge: 60000,
-      })
-    );
-    gpsOrigin = { x: pos.coords.longitude, y: pos.coords.latitude };
-    gpsActive = true;
-    const geo = await reverseGeocode(pos.coords.longitude, pos.coords.latitude).catch(() => null);
-    gpsShortName = geo?.short || null;
-    gpsFullAddress = geo?.full || null;
-    setGpsUi('active');
-    fetchAll();
-  } catch (err) {
-    gpsOrigin = null;
-    gpsActive = false;
-    gpsShortName = null;
-    gpsFullAddress = null;
-    setGpsUi('off');
-    const msgs = { 1: '위치 권한이 거부되었습니다.', 2: '위치를 확인할 수 없습니다.', 3: '위치 확인 시간이 초과되었습니다.' };
-    showInfo(msgs[err.code] || '위치를 가져오지 못했습니다.');
-  }
-}
 
 function switchRoute(idx) {
   if (idx === currentRouteIdx) return;
@@ -431,205 +234,124 @@ function switchRoute(idx) {
   fetchAll();
 }
 
-function sqDist(a, b) {
-  const dx = a.x - b.x, dy = a.y - b.y;
-  return dx * dx + dy * dy;
-}
-
-async function tmapRoute(cfg, opt, originOverride) {
-  const origin = originOverride || cfg.origin;
-  // GPS 사용 시 경유지(터널 입구)가 목적지보다 멀면 이미 지난 것 → passList 생략
-  const skipWp = originOverride && sqDist(originOverride, cfg.dest) < sqDist(opt.wp, cfg.dest);
-  const body = {
-    startX: String(origin.x),
-    startY: String(origin.y),
-    endX: String(cfg.dest.x),
-    endY: String(cfg.dest.y),
-    reqCoordType: 'WGS84GEO',
-    resCoordType: 'WGS84GEO',
-    searchOption: '1',
-    trafficInfo: 'Y',
-  };
-  if (!skipWp) body.passList = `${opt.wp.x},${opt.wp.y}`;
-  const r = await fetch('https://apis.openapi.sk.com/tmap/routes?version=1', {
-    method: 'POST',
-    headers: { appKey: TMAP_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw new Error(`tmap ${r.status}`);
+async function fetchArrivals(stationName) {
+  const r = await fetch(ARRIVAL_URL(stationName), { signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`seoul ${r.status}`);
   const j = await r.json();
-  const props = j.features?.[0]?.properties;
-  if (!props) throw new Error('no route');
-  return {
-    totalTime: Math.round(props.totalTime / 60),
-    totalDist: Math.round(props.totalDistance / 100) / 10,
-  };
+  const list = j?.realtimeArrivalList || [];
+  return list.map(it => ({
+    subwayId: it.subwayId,
+    dir: it.trainLineNm || '',
+    dest: it.bstatnNm || '',
+    msg: it.arvlMsg2 || it.arvlMsg3 || '',
+    etaSec: Number(it.barvlDt) || null,
+  })).sort((a, b) => (a.etaSec ?? 9999) - (b.etaSec ?? 9999));
 }
 
-function seoulSpeed(items, kws) {
-  const m = items.find(i => kws.some(k => (i.ROAD_NAME || '').includes(k)));
-  return m ? Math.max(5, Math.round(+m.SPEED)) : null;
+function etaMin(sec) {
+  if (sec == null) return null;
+  return Math.max(0, Math.round(sec / 60));
 }
 
-function fallback(t, items) {
-  let min = 0;
-  t.segs.forEach(s => {
-    const m = items.find(i => s.kw.some(k => (i.ROAD_NAME || '').includes(k)));
-    const spd = m ? Math.max(5, Math.round(+m.SPEED)) : s.fb;
-    min += (s.d / spd) * 60;
-  });
-  return { totalTime: Math.round(min), tunnelSpeed: seoulSpeed(items, t.skw) };
+function renderArrivalCard(stationCfg, arrivals) {
+  const sameLine = arrivals.filter(a => a.subwayId === stationCfg.subwayId);
+  const rows = sameLine.slice(0, 4);
+
+  let primaryEtaMin = null;
+  const html = rows.length ? rows.map(a => {
+    const isPrimary = stationCfg.filter
+      ? stationCfg.filter.some(kw => a.dest.includes(kw))
+      : false;
+    const m = etaMin(a.etaSec);
+    if (isPrimary && primaryEtaMin === null && m !== null) primaryEtaMin = m;
+    return `
+      <div class="arrival-row${isPrimary ? ' primary-dir' : ''}">
+        <div class="arrival-left">
+          <div class="arrival-dir">${a.dir || '-'}</div>
+          <div class="arrival-dest">${a.dest ? a.dest + ' 방면' : (a.msg || '')}</div>
+        </div>
+        <div class="arrival-eta${m !== null && m <= 2 ? ' soon' : ''}">
+          ${m !== null ? m : '-'}<small>${m !== null ? '분' : a.msg || ''}</small>
+        </div>
+      </div>`;
+  }).join('') : `<div class="arrival-empty">실시간 도착정보 없음</div>`;
+
+  return { html, primaryEtaMin };
 }
 
-function mockData(cfg) {
-  return cfg.options.map((t, i) => ({
-    ...t,
-    totalTime: cfg.mockBases[i] + Math.floor((Math.random() - .5) * 6),
-    totalDist: null,
-    tunnelSpeed: cfg.mockSpeed(),
-    src: 'mock',
-  }));
-}
-
-function cong(spd) {
-  if (!spd) return { label:'정보없음', cls:'badge-gray', color:'#5a6070' };
-  if (spd >= 50) return { label:'원활', cls:'badge-green', color:'#22d98a' };
-  if (spd >= 25) return { label:'서행', cls:'badge-yellow', color:'#f5c842' };
-  return { label:'정체', cls:'badge-red', color:'#f04a6a' };
-}
-
-function render(cfg, data) {
-  const sorted  = [...data].sort((a, b) => (a.totalTime || 99) - (b.totalTime || 99));
-  const recId   = sorted[0]?.id;
-  const recTime = sorted[0]?.totalTime;
-  const isTmap = data.some(d => d.src === 'tmap');
-  const isMock  = data.every(d => d.src === 'mock');
-
-  // 헤더 타이틀
-  const originLabel = gpsActive ? (gpsShortName || '현재 위치') : cfg.originName;
-  document.getElementById('routeTitle').innerHTML =
-    `${originLabel} <span class="route-arrow">→</span> ${cfg.destName}`;
-
-  // 출처 태그
-  document.getElementById('sourceWrap').innerHTML = isTmap
-    ? `<span class="source-tag kakao">🔵 T맵 실시간</span>`
-    : isMock
-      ? `<span class="source-tag">⚠ 시뮬레이션</span>`
-      : `<span class="source-tag">서울 도로소통 합산</span>`;
+function render(cfg, s1Data, s2Data) {
+  document.getElementById('routeTitle').innerHTML = cfg.title;
 
   const wrap = document.getElementById('cardsContainer');
   wrap.innerHTML = '';
 
-  data.forEach(t => {
-    const c     = cong(t.tunnelSpeed);
-    const isRec = t.id === recId;
-    const extra = (!isRec && t.totalTime && recTime) ? t.totalTime - recTime : 0;
-    const barW  = t.tunnelSpeed ? Math.min((t.tunnelSpeed / 100) * 100, 100) : 0;
+  const card1 = renderArrivalCard(cfg.station1, s1Data);
+  const card2 = renderArrivalCard(cfg.station2, s2Data);
 
-    const card = document.createElement('div');
-    card.className = `card${isRec ? ' recommended' : ''}`;
-    card.style.setProperty('--status-color', c.color);
-    card.innerHTML = `
+  const stations = [
+    { cfg: cfg.station1, card: card1 },
+    { cfg: cfg.station2, card: card2 },
+  ];
+
+  stations.forEach(({ cfg: st, card }) => {
+    const isRealtime = !!st.filter;
+    const el = document.createElement('div');
+    el.className = `card${isRealtime ? ' primary' : ''}`;
+    el.innerHTML = `
       <div class="card-top">
         <div>
-          <div class="tunnel-name">${t.name}</div>
-          <div class="tunnel-sub">${t.sub}</div>
+          <div class="tunnel-name">${st.name}역 (${st.line})</div>
+          <div class="tunnel-sub">${st.sub}</div>
         </div>
-        <div class="badges">
-          ${isRec ? '<span class="badge-rec">✓ 추천</span>' : ''}
-          <span class="badge-cong ${c.cls}">${c.label}</span>
-        </div>
+        ${isRealtime ? '<span class="badge-rec">✓ 내 방향</span>' : '<span class="badge-cong badge-gray">방향 직접 확인</span>'}
       </div>
-      <div class="card-stats">
-        <div class="stat">
-          <div class="stat-label">${cfg.speedLabel}</div>
-          <div class="stat-value" style="color:${c.color}">
-            ${t.tunnelSpeed ?? '--'}<span class="stat-unit">km/h</span>
-          </div>
-        </div>
-        <div class="stat${isRec ? ' hl' : ''}">
-          <div class="stat-label">${cfg.destLabel}</div>
-          <div class="stat-value" style="${isRec ? 'color:var(--green)' : ''}">
-            ${t.totalTime ?? '--'}<span class="stat-unit">분</span>
-          </div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">${isRec ? '거리' : '차이'}</div>
-          <div class="stat-value" style="font-size:15px;color:${isRec ? 'var(--green)' : 'var(--text-muted)'}">
-            ${isRec
-              ? (t.totalDist ? `${t.totalDist}<span class="stat-unit">km</span>` : '최단')
-              : `+${extra}<span class="stat-unit">분</span>`}
-          </div>
-        </div>
-      </div>
-      <div class="speed-bar-wrap">
-        <div class="speed-bar" style="width:${barW}%;background:${c.color}"></div>
-      </div>`;
-    wrap.appendChild(card);
+      <div class="arrival-list">${card.html}</div>`;
+    wrap.appendChild(el);
   });
 
-  // 요약
-  const rec = data.find(t => t.id === recId);
-  const rc  = cong(rec?.tunnelSpeed);
-  document.getElementById('summaryText').innerHTML =
-    `지금은 <strong>${rec?.name}</strong> 경유가 가장 빠릅니다.<br>` +
-    `${cfg.destName}까지 약 <strong>${rec?.totalTime ?? '--'}분</strong>` +
-    (rec?.totalDist ? ` · ${rec.totalDist}km` : '') +
-    ` · ${rc.label}`;
+  // 요약: 방향 필터가 걸린(실시간 신뢰 가능한) 역의 대기시간만 반영, 나머지는 고정 추정치
+  const realtime = stations.find(s => s.cfg.filter);
+  const realtimeStationName = realtime?.cfg.name;
+  const wait = realtime?.card.primaryEtaMin ?? 5; // 정보 없을 때는 평균 배차 간격으로 가정
+  const fixedTotal = SEG.walkHomeStation + SEG.rideLine1 + SEG.transferWalk + SEG.rideLine2 + SEG.walkOfficeStation;
+  const total = fixedTotal + wait;
 
-  // 카카오맵 버튼
-  const via = encodeURIComponent(rec?.kakaoVia || cfg.options[0].kakaoVia);
+  document.getElementById('summaryText').innerHTML =
+    (realtime?.card.primaryEtaMin != null
+      ? `다음 ${realtimeStationName}역 열차까지 <strong>${wait}분</strong>. `
+      : `${realtimeStationName}역 실시간 정보 없음 — 평균 배차로 추정. `) +
+    `지금 출발하면 <strong>${cfg.destLabel}</strong> 약 <strong>${total}분</strong> 예상.`;
+  document.getElementById('summaryBreak').textContent =
+    `도보 ${SEG.walkHomeStation}분 + 대기 ${wait}분 + 승차 ${SEG.rideLine1}분 + 환승 ${SEG.transferWalk}분 + 승차 ${SEG.rideLine2}분 + 도보 ${SEG.walkOfficeStation}분 (고정 구간은 추정치)`;
+
   document.getElementById('mapBtn').href =
-    `https://map.kakao.com/?sName=${encodeURIComponent(cfg.kakaoOrigin)}&eName=${encodeURIComponent(cfg.kakaoDest)}&via=${via}`;
+    `https://map.kakao.com/?sName=${encodeURIComponent(cfg.kakaoFrom)}&eName=${encodeURIComponent(cfg.kakaoTo)}`;
 }
 
 async function fetchAll() {
-  const cfg = ROUTE_CONFIGS[currentRouteIdx];
+  const cfg = ROUTES[currentRouteIdx];
   const btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
-  ['mockBanner', 'errorBanner', 'infoBanner'].forEach(id => document.getElementById(id).classList.remove('active'));
+  ['errorBanner', 'infoBanner'].forEach(id => document.getElementById(id).classList.remove('active'));
   document.getElementById('loadingOverlay').classList.add('active');
   document.getElementById('currentTime').textContent =
     new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
-  const originOverride = gpsActive && gpsOrigin ? gpsOrigin : null;
-  const [kakaoRes, seoulItems] = await Promise.all([
-    Promise.allSettled(cfg.options.map(t => tmapRoute(cfg, t, originOverride))),
-    fetch(SEOUL_URL, { signal: AbortSignal.timeout(5000) })
-      .then(r => r.json()).then(j => j?.TrafficInfo?.row || []).catch(() => []),
+  const [s1, s2] = await Promise.allSettled([
+    fetchArrivals(cfg.station1.name),
+    fetchArrivals(cfg.station2.name),
   ]);
 
-  const allFailed = kakaoRes.every(r => r.status === 'rejected');
+  const s1Data = s1.status === 'fulfilled' ? s1.value : [];
+  const s2Data = s2.status === 'fulfilled' ? s2.value : [];
 
-  if (!allFailed) {
-    const data = cfg.options.map((t, i) => {
-      const tspd = seoulSpeed(seoulItems, t.skw);
-      if (kakaoRes[i].status === 'fulfilled') {
-        const v = kakaoRes[i].value;
-        const spd = tspd ?? Math.min(t.maxSpd, Math.round((t.segDist * 60) / (v.totalTime * t.segRatio)));
-        return { ...t, totalTime: v.totalTime, totalDist: v.totalDist, tunnelSpeed: spd, src: 'tmap' };
-      } else {
-        const fb = fallback(t, seoulItems);
-        return { ...t, totalTime: fb.totalTime, totalDist: null, tunnelSpeed: tspd ?? fb.tunnelSpeed, src: 'seoul' };
-      }
-    });
-    render(cfg, data);
-    const failN = kakaoRes.filter(r => r.status === 'rejected').length;
-    if (failN) showInfo(`${failN}개 경로는 구간 합산으로 대체`);
-
-  } else if (seoulItems.length) {
-    const data = cfg.options.map(t => {
-      const fb = fallback(t, seoulItems);
-      return { ...t, ...fb, totalDist: null, src: 'seoul' };
-    });
-    render(cfg, data);
-    showInfo('카카오 연결 실패 — 서울 도로소통 합산 표시');
-
-  } else {
-    document.getElementById('mockBanner').classList.add('active');
-    render(cfg, mockData(cfg));
+  if (s1.status === 'rejected' && s2.status === 'rejected') {
+    document.getElementById('errorBanner').classList.add('active');
+  } else if (s1.status === 'rejected' || s2.status === 'rejected') {
+    showInfo('일부 역의 실시간 정보를 불러오지 못했습니다.');
   }
+
+  render(cfg, s1Data, s2Data);
 
   document.getElementById('loadingOverlay').classList.remove('active');
   btn.classList.remove('spinning');
@@ -653,6 +375,9 @@ function startCountdown() {
     else el.textContent = `${s}초 후 자동 갱신`;
   }, 1000);
 }
+
+document.getElementById('updateDate').textContent =
+  'updated ' + new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').replace(/\.$/, '');
 
 fetchAll();
 </script>
